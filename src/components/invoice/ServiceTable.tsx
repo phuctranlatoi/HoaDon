@@ -78,41 +78,54 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
     append(newItem);
   };
 
+  const handlePickPackageForRow = (index: number, pkg: ServicePackage) => {
+    const existing = watchedItems[index];
+    update(index, {
+      id: existing?.id || createEmptyItem().id,
+      name: pkg.name,
+      description: pkg.description,
+      unit: pkg.unit || 'Gói',
+      unitPrice: pkg.unitPrice,
+      quantity: existing && existing.quantity > 0 ? existing.quantity : 1,
+    });
+  };
+
   return (
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle>Danh sách dịch vụ</CardTitle>
           <CardDescription>
-            Nhập dịch vụ, số lượng và đơn giá tùy chỉnh theo thỏa thuận.
+            Chọn từ gói đã lưu hoặc tự nhập dịch vụ, số lượng và đơn giá tùy chỉnh.
           </CardDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {savedPackages.length > 0 ? (
-            <select
-              aria-label="Chọn gói dịch vụ đã lưu"
-              defaultValue=""
-              onChange={(e) => {
-                const picked = savedPackages.find(
-                  (p) => p.id === e.target.value,
-                );
-                if (picked) {
-                  handlePickPackage(picked);
-                }
-                e.currentTarget.value = '';
-              }}
-              className="h-8 max-w-[240px] rounded-md border border-[#E5E5E5] bg-white px-2.5 text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
-            >
-              <option value="" disabled>
-                + Chọn gói đã lưu...
+          <select
+            aria-label="Chọn gói dịch vụ đã lưu"
+            defaultValue=""
+            disabled={savedPackages.length === 0}
+            onChange={(e) => {
+              const picked = savedPackages.find(
+                (p) => p.id === e.target.value,
+              );
+              if (picked) {
+                handlePickPackage(picked);
+              }
+              e.currentTarget.value = '';
+            }}
+            className="h-9 max-w-[260px] rounded-md border border-[#E5E5E5] bg-white px-2.5 text-xs text-[#111111] focus:border-[#111111] focus:outline-none disabled:bg-[#F5F5F5] disabled:text-[#737373]"
+          >
+            <option value="" disabled>
+              {savedPackages.length > 0
+                ? '+ Chọn gói đã lưu...'
+                : 'Chưa có gói đã lưu'}
+            </option>
+            {savedPackages.map((pkg) => (
+              <option key={pkg.id} value={pkg.id}>
+                {pkg.name} ({formatVND(pkg.unitPrice)})
               </option>
-              {savedPackages.map((pkg) => (
-                <option key={pkg.id} value={pkg.id}>
-                  {pkg.name} ({formatVND(pkg.unitPrice)})
-                </option>
-              ))}
-            </select>
-          ) : null}
+            ))}
+          </select>
           <Button type="button" variant="outline" size="sm" onClick={handleAddRow}>
             <Plus className="h-4 w-4" />
             <span>Thêm dịch vụ</span>
@@ -184,6 +197,31 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
 
                   {/* Service Name & Description */ }
                   <div className="col-span-2 space-y-1.5 md:col-span-1">
+                    {savedPackages.length > 0 ? (
+                      <select
+                        aria-label={`Chọn gói cho dòng ${index + 1}`}
+                        defaultValue=""
+                        onChange={(e) => {
+                          const picked = savedPackages.find(
+                            (p) => p.id === e.target.value,
+                          );
+                          if (picked) {
+                            handlePickPackageForRow(index, picked);
+                          }
+                          e.currentTarget.value = '';
+                        }}
+                        className="h-8 w-full rounded-md border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 text-xs text-[#333333] focus:border-[#111111] focus:outline-none"
+                      >
+                        <option value="" disabled>
+                          Chọn từ gói đã lưu...
+                        </option>
+                        {savedPackages.map((pkg) => (
+                          <option key={pkg.id} value={pkg.id}>
+                            {pkg.name} — {formatVND(pkg.unitPrice)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
                     <Label
                       htmlFor={`service-name-${index}`}
                       className="md:hidden"
