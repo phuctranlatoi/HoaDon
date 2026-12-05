@@ -203,6 +203,7 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
       <ServiceTable
         control={control}
         register={register}
+        setValue={setValue}
         errors={errors}
         watchedItems={watchedItems}
         savedPackages={savedPackages}

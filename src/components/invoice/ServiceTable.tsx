@@ -8,6 +8,7 @@ import {
   type Control,
   type FieldErrors,
   type UseFormRegister,
+  type UseFormSetValue,
 } from 'react-hook-form';
 import { UNIT_SUGGESTIONS } from '@/constants/invoice.constants';
 import { calculateItemTotal } from '@/lib/calculations';
@@ -32,6 +33,7 @@ import type {
 interface ServiceTableProps {
   control: Control<Invoice>;
   register: UseFormRegister<Invoice>;
+  setValue: UseFormSetValue<Invoice>;
   errors: FieldErrors<Invoice>;
   watchedItems: InvoiceItem[];
   savedPackages: ServicePackage[];
@@ -40,6 +42,7 @@ interface ServiceTableProps {
 export const ServiceTable: React.FC<ServiceTableProps> = ({
   control,
   register,
+  setValue,
   errors,
   watchedItems,
   savedPackages,
@@ -52,6 +55,7 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
   const [openDropdownIndex, setOpenDropdownIndex] = useState<number | null>(
     null,
   );
+  const [isFiltering, setIsFiltering] = useState(false);
 
   const handleAddRow = () => {
     append(createEmptyItem());
@@ -67,6 +71,7 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
       unitPrice: pkg.unitPrice,
       quantity: existing && existing.quantity > 0 ? existing.quantity : 1,
     });
+    setIsFiltering(false);
     setOpenDropdownIndex(null);
   };
 
@@ -120,8 +125,11 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
               );
               const itemError = errors.items?.[index];
               const query = (current?.name ?? '').trim().toLowerCase();
+              const isExactSavedPackage = savedPackages.some(
+                (pkg) => pkg.name.trim().toLowerCase() === query,
+              );
               const matchingPackages =
-                query.length === 0
+                !isFiltering || query.length === 0 || isExactSavedPackage
                   ? savedPackages
                   : savedPackages.filter(
                       (pkg) =>
@@ -185,7 +193,10 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
                                 savedPackages.length > 0 ? 'pr-8' : undefined
                               }
                               value={nameField.value}
-                              onFocus={() => setOpenDropdownIndex(index)}
+                              onFocus={() => {
+                                setIsFiltering(false);
+                                setOpenDropdownIndex(index);
+                              }}
                               onBlur={() => {
                                 nameField.onBlur();
                                 setTimeout(() => {
@@ -195,7 +206,19 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
                                 }, 120);
                               }}
                               onChange={(e) => {
-                                nameField.onChange(e.target.value);
+                                const nextName = e.target.value;
+                                nameField.onChange(nextName);
+                                const matchedPkg = savedPackages.find(
+                                  (p) =>
+                                    p.name.trim().toLowerCase() ===
+                                    nextName.trim().toLowerCase(),
+                                );
+                                setValue(
+                                  `items.${index}.description`,
+                                  matchedPkg?.description ?? '',
+                                  { shouldDirty: true },
+                                );
+                                setIsFiltering(true);
                                 setOpenDropdownIndex(index);
                               }}
                               onKeyDown={(e) => {
@@ -211,6 +234,7 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
                                 aria-label={`Mở danh sách gói dòng ${index + 1}`}
                                 onMouseDown={(e) => {
                                   e.preventDefault();
+                                  setIsFiltering(false);
                                   setOpenDropdownIndex((prev) =>
                                     prev === index ? null : index,
                                   );
@@ -270,8 +294,10 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
                     <Input
                       id={`service-desc-${index}`}
                       aria-label={`Mô tả dịch vụ dòng ${index + 1}`}
-                      placeholder="Mô tả chi tiết (không bắt buộc)"
-                      className="h-8 text-xs text-[#333333]"
+                      readOnly
+                      tabIndex={-1}
+                      placeholder="Mô tả tự động theo gói đã chọn"
+                      className="h-8 cursor-default bg-[#F5F5F5] text-xs text-[#525252]"
                       {...register(`items.${index}.description`)}
                     />
                     {itemError?.name?.message ? (
