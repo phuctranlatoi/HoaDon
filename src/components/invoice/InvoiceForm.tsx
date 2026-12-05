@@ -22,11 +22,18 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { Invoice } from '@/types/invoice.types';
+import type {
+  Invoice,
+  SavedCustomer,
+  ServicePackage,
+} from '@/types/invoice.types';
 
 interface InvoiceFormProps {
   invoice: Invoice;
   hasHydrated: boolean;
+  formVersion: number;
+  savedCustomers: SavedCustomer[];
+  savedPackages: ServicePackage[];
   onInvoiceChange: (next: Invoice) => void;
   onSwitchToPreview: () => void;
   onRequestReset: () => void;
@@ -37,6 +44,9 @@ interface InvoiceFormProps {
 export const InvoiceForm: React.FC<InvoiceFormProps> = ({
   invoice,
   hasHydrated,
+  formVersion,
+  savedCustomers,
+  savedPackages,
   onInvoiceChange,
   onSwitchToPreview,
   onRequestReset,
@@ -58,23 +68,39 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
 
   const skipSyncRef = useRef(false);
   const lastSyncedIdRef = useRef<string>(invoice.id);
+  const lastSyncedVersionRef = useRef<number>(formVersion);
   const lastHydratedRef = useRef<boolean>(hasHydrated);
 
-  // Sync RHF when store finishes hydrating or when user creates a brand new invoice
+  // Sync RHF when store finishes hydrating, loads from history, or resets to a new invoice
   useEffect(() => {
     const justHydrated = hasHydrated && !lastHydratedRef.current;
     const invoiceSwitched = invoice.id !== lastSyncedIdRef.current;
+    const versionBumped = formVersion !== lastSyncedVersionRef.current;
 
-    if (justHydrated || invoiceSwitched) {
+    if (justHydrated || invoiceSwitched || versionBumped) {
       skipSyncRef.current = true;
       reset(invoice);
       lastSyncedIdRef.current = invoice.id;
+      lastSyncedVersionRef.current = formVersion;
       lastHydratedRef.current = hasHydrated;
       queueMicrotask(() => {
         skipSyncRef.current = false;
       });
     }
-  }, [hasHydrated, invoice, reset]);
+  }, [hasHydrated, formVersion, invoice, reset]);
+
+  const handleSelectSavedCustomer = (customer: SavedCustomer) => {
+    setValue('customer.name', customer.name, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue('customer.phone', customer.phone, { shouldDirty: true });
+    setValue('customer.address', customer.address, { shouldDirty: true });
+    setValue('customer.email', customer.email, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
 
   // Push user edits back to Zustand store + localStorage
   useEffect(() => {
@@ -164,7 +190,12 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
 
       {/* Section B & C – Thông tin khách hàng & sự kiện */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <CustomerForm register={register} errors={errors} />
+        <CustomerForm
+          register={register}
+          errors={errors}
+          savedCustomers={savedCustomers}
+          onSelectCustomer={handleSelectSavedCustomer}
+        />
         <EventForm register={register} errors={errors} />
       </div>
 
@@ -174,6 +205,7 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
         register={register}
         errors={errors}
         watchedItems={watchedItems}
+        savedPackages={savedPackages}
       />
 
       {/* Section E – Thanh toán */}

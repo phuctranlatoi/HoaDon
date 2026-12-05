@@ -90,4 +90,27 @@ npm run start
    - **Framework Preset**: `Next.js`
    - **Build Command**: `npm run build`
    - **Output Directory**: `.next`
-4. Không cần cấu hình biến môi trường hay API key. Nhấn **Deploy**.
+4. Nhấn **Deploy**.
+
+## Cấu hình Firebase Firestore
+
+Ứng dụng sử dụng 3 collection trên Cloud Firestore (`invoices`, `customers`, `packages`) thông qua [firebase.ts](src/lib/firebase.ts).
+
+Trong **Firebase Console → Firestore Database → Rules**, đảm bảo cấu hình quyền đọc/ghi cho 3 collection này:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /invoices/{docId} {
+      allow read, write: if true;
+    }
+    match /customers/{docId} {
+      allow read, write: if true;
+    }
+    match /packages/{docId} {
+      allow read, write: if true;
+    }
+  }
+}
+```

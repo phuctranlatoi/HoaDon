@@ -78,3 +78,26 @@ export interface InvoiceTotals {
   isOverpaid: boolean;
   paymentStatus: PaymentStatus;
 }
+
+export interface SavedCustomer extends Customer {
+  id: string;
+  updatedAt: string;
+}
+
+export interface ServicePackage {
+  id: string;
+  name: string;
+  description: string;
+  unit: string;
+  unitPrice: number;
+  updatedAt: string;
+}
+
+export interface SavedInvoiceRecord {
+  invoice: Invoice;
+  subtotal: number;
+  grandTotal: number;
+  remainingAmount: number;
+  paymentStatus: PaymentStatus;
+  savedAt: string;
+}

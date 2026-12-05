@@ -26,13 +26,18 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { Invoice, InvoiceItem } from '@/types/invoice.types';
+import type {
+  Invoice,
+  InvoiceItem,
+  ServicePackage,
+} from '@/types/invoice.types';
 
 interface ServiceTableProps {
   control: Control<Invoice>;
   register: UseFormRegister<Invoice>;
   errors: FieldErrors<Invoice>;
   watchedItems: InvoiceItem[];
+  savedPackages: ServicePackage[];
 }
 
 export const ServiceTable: React.FC<ServiceTableProps> = ({
@@ -40,8 +45,9 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
   register,
   errors,
   watchedItems,
+  savedPackages,
 }) => {
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, update } = useFieldArray({
     control,
     name: 'items',
   });
@@ -50,19 +56,71 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
     append(createEmptyItem());
   };
 
+  const handlePickPackage = (pkg: ServicePackage) => {
+    const newItem: InvoiceItem = {
+      ...createEmptyItem(),
+      name: pkg.name,
+      description: pkg.description,
+      unit: pkg.unit || 'Gói',
+      unitPrice: pkg.unitPrice,
+      quantity: 1,
+    };
+
+    const first = watchedItems[0];
+    if (
+      fields.length === 1 &&
+      first &&
+      !first.name.trim() &&
+      !first.description.trim() &&
+      first.unitPrice === 0
+    ) {
+      update(0, newItem);
+      return;
+    }
+
+    append(newItem);
+  };
+
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle>Danh sách dịch vụ</CardTitle>
           <CardDescription>
             Nhập dịch vụ, số lượng và đơn giá tùy chỉnh theo thỏa thuận.
           </CardDescription>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={handleAddRow}>
-          <Plus className="h-4 w-4" />
-          <span>Thêm dịch vụ</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {savedPackages.length > 0 ? (
+            <select
+              aria-label="Chọn gói dịch vụ đã lưu"
+              defaultValue=""
+              onChange={(e) => {
+                const picked = savedPackages.find(
+                  (p) => p.id === e.target.value,
+                );
+                if (picked) {
+                  handlePickPackage(picked);
+                }
+                e.currentTarget.value = '';
+              }}
+              className="h-8 max-w-[240px] rounded-md border border-[#E5E5E5] bg-white px-2.5 text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+            >
+              <option value="" disabled>
+                + Chọn gói đã lưu...
+              </option>
+              {savedPackages.map((pkg) => (
+                <option key={pkg.id} value={pkg.id}>
+                  {pkg.name} ({formatVND(pkg.unitPrice)})
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <Button type="button" variant="outline" size="sm" onClick={handleAddRow}>
+            <Plus className="h-4 w-4" />
+            <span>Thêm dịch vụ</span>
+          </Button>
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-4">

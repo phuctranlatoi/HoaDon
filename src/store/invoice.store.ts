@@ -6,7 +6,7 @@ import { getTodayInHoChiMinh } from '@/lib/date';
 import { formatInvoiceNumber, generateNextInvoiceNumber } from '@/lib/invoice-number';
 import type { Invoice, InvoiceItem } from '@/types/invoice.types';
 
-export type ActiveTab = 'form' | 'preview';
+export type ActiveTab = 'form' | 'preview' | 'history' | 'catalog';
 
 export function createEmptyItem(): InvoiceItem {
   const randomId =
@@ -195,9 +195,11 @@ interface InvoiceStoreState {
   invoice: Invoice;
   activeTab: ActiveTab;
   hasHydrated: boolean;
+  formVersion: number;
   setActiveTab: (tab: ActiveTab) => void;
   hydrate: () => void;
   updateInvoice: (next: Invoice) => void;
+  loadInvoice: (next: Invoice) => void;
   toggleShowPaymentQR: (show: boolean) => void;
   createNewInvoice: () => Invoice;
 }
@@ -206,6 +208,7 @@ export const useInvoiceStore = create<InvoiceStoreState>((set, get) => ({
   invoice: createStaticInitialInvoice(),
   activeTab: 'form',
   hasHydrated: false,
+  formVersion: 0,
 
   setActiveTab: (tab) => set({ activeTab: tab }),
 
@@ -227,7 +230,11 @@ export const useInvoiceStore = create<InvoiceStoreState>((set, get) => ({
 
     const fresh = createFreshInvoice(true);
     persistDraft(fresh);
-    set({ invoice: fresh, hasHydrated: true });
+    set((state) => ({
+      invoice: fresh,
+      hasHydrated: true,
+      formVersion: state.formVersion + 1,
+    }));
   },
 
   updateInvoice: (next) => {
@@ -239,6 +246,21 @@ export const useInvoiceStore = create<InvoiceStoreState>((set, get) => ({
     if (get().hasHydrated) {
       persistDraft(stamped);
     }
+  },
+
+  loadInvoice: (next) => {
+    const cloned: Invoice = {
+      ...next,
+      customer: { ...next.customer },
+      event: { ...next.event },
+      items: next.items.map((item) => ({ ...item })),
+      discount: { ...next.discount },
+    };
+    set((state) => ({
+      invoice: cloned,
+      formVersion: state.formVersion + 1,
+    }));
+    persistDraft(cloned);
   },
 
   toggleShowPaymentQR: (show) => {
@@ -256,7 +278,10 @@ export const useInvoiceStore = create<InvoiceStoreState>((set, get) => ({
 
   createNewInvoice: () => {
     const fresh = createFreshInvoice(true);
-    set({ invoice: fresh });
+    set((state) => ({
+      invoice: fresh,
+      formVersion: state.formVersion + 1,
+    }));
     persistDraft(fresh);
     return fresh;
   },
