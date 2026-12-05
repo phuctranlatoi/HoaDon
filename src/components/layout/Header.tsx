@@ -22,7 +22,7 @@ const TABS: ReadonlyArray<{ id: ActiveTab; label: string }> = [
   { id: 'form', label: 'Nhập thông tin' },
   { id: 'preview', label: 'Xem trước hóa đơn' },
   { id: 'history', label: 'Lịch sử hóa đơn' },
-  { id: 'catalog', label: 'Khách hàng & Gói' },
+  { id: 'catalog', label: 'Gói dịch vụ' },
 ];
 
 export const Header: React.FC<HeaderProps> = ({

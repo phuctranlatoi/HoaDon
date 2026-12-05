@@ -9,10 +9,7 @@ import {
   type FieldErrors,
   type UseFormRegister,
 } from 'react-hook-form';
-import {
-  SERVICE_SUGGESTIONS,
-  UNIT_SUGGESTIONS,
-} from '@/constants/invoice.constants';
+import { UNIT_SUGGESTIONS } from '@/constants/invoice.constants';
 import { calculateItemTotal } from '@/lib/calculations';
 import { formatNumberVN, formatVND, parseNumericInput } from '@/lib/currency';
 import { createEmptyItem } from '@/store/invoice.store';
@@ -124,12 +121,6 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <datalist id="service-name-suggestions">
-          {SERVICE_SUGGESTIONS.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-
         <datalist id="unit-suggestions">
           {UNIT_SUGGESTIONS.map((u) => (
             <option key={u} value={u} />
@@ -202,8 +193,7 @@ export const ServiceTable: React.FC<ServiceTableProps> = ({
                     <Input
                       id={`service-name-${index}`}
                       aria-label={`Tên dịch vụ dòng ${index + 1}`}
-                      list="service-name-suggestions"
-                      placeholder="VD: Gói Photobooth Wedding"
+                      placeholder="Nhập tên dịch vụ hoặc gói..."
                       {...register(`items.${index}.name`)}
                     />
                     <Label

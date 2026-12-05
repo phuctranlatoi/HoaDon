@@ -2,7 +2,6 @@
 
 import React from 'react';
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
-import { EVENT_TYPE_SUGGESTIONS } from '@/constants/invoice.constants';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,15 +28,9 @@ export const EventForm: React.FC<EventFormProps> = ({ register, errors }) => {
           <Label htmlFor="event-name">Tên sự kiện</Label>
           <Input
             id="event-name"
-            list="event-type-suggestions"
             placeholder="VD: Wedding / Birthday / School Event / Corporate Event..."
             {...register('event.eventName')}
           />
-          <datalist id="event-type-suggestions">
-            {EVENT_TYPE_SUGGESTIONS.map((type) => (
-              <option key={type} value={type} />
-            ))}
-          </datalist>
         </div>
 
         <div className="space-y-1.5">

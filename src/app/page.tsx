@@ -6,7 +6,6 @@ import { useInvoicePDF } from '@/hooks/useInvoicePDF';
 import {
   deleteCustomerFromFirestore,
   listCustomersFromFirestore,
-  saveCustomerToFirestore,
 } from '@/lib/firestore/customers.service';
 import { formatFirestoreError } from '@/lib/firestore/errors';
 import {
@@ -78,15 +77,20 @@ export default function HomePage() {
     hydrate();
   }, [hydrate]);
 
-  const refreshCatalog = useCallback(async (showErrors = false) => {
+  const refreshCustomers = useCallback(async () => {
+    try {
+      const customers = await listCustomersFromFirestore();
+      setSavedCustomers(customers);
+    } catch {
+      // Keep UI resilient if offline
+    }
+  }, []);
+
+  const refreshPackages = useCallback(async (showErrors = false) => {
     setIsLoadingCatalog(true);
     if (showErrors) setCatalogError(null);
     try {
-      const [customers, packages] = await Promise.all([
-        listCustomersFromFirestore(),
-        listPackagesFromFirestore(),
-      ]);
-      setSavedCustomers(customers);
+      const packages = await listPackagesFromFirestore();
       setSavedPackages(packages);
       setCatalogError(null);
     } catch (err) {
@@ -102,8 +106,12 @@ export default function HomePage() {
     setIsLoadingHistory(true);
     setHistoryError(null);
     try {
-      const records = await listInvoicesFromFirestore();
+      const [records, customers] = await Promise.all([
+        listInvoicesFromFirestore(),
+        listCustomersFromFirestore(),
+      ]);
       setHistoryRecords(records);
+      setSavedCustomers(customers);
     } catch (err) {
       setHistoryError(formatFirestoreError(err));
     } finally {
@@ -123,7 +131,7 @@ export default function HomePage() {
         setCatalogError(null);
       })
       .catch(() => {
-        // Keep initial mount silent if Firestore is offline or rules not yet configured
+        // Keep initial mount silent if Firestore is offline
       });
 
     listInvoicesFromFirestore()
@@ -164,6 +172,21 @@ export default function HomePage() {
     setActiveTab('form');
   };
 
+  const persistInvoiceAndCustomer = useCallback(
+    async (target: Invoice) => {
+      const saved = await saveInvoiceToFirestore(target);
+      setHistoryRecords((prev) => {
+        const rest = prev.filter((r) => r.invoice.id !== saved.invoice.id);
+        return [saved, ...rest];
+      });
+      await refreshCustomers();
+      setSaveConfirmed(true);
+      setTimeout(() => setSaveConfirmed(false), 2200);
+      return saved;
+    },
+    [refreshCustomers],
+  );
+
   const handleSaveInvoice = async () => {
     const validation = validateInvoice(invoice);
     if (!validation.isValid) {
@@ -177,14 +200,7 @@ export default function HomePage() {
     setActionError(null);
     setIsSavingInvoice(true);
     try {
-      const saved = await saveInvoiceToFirestore(invoice);
-      setHistoryRecords((prev) => {
-        const rest = prev.filter((r) => r.invoice.id !== saved.invoice.id);
-        return [saved, ...rest];
-      });
-      await refreshCatalog(false);
-      setSaveConfirmed(true);
-      setTimeout(() => setSaveConfirmed(false), 2200);
+      await persistInvoiceAndCustomer(invoice);
     } catch (err) {
       setActionError(formatFirestoreError(err));
     } finally {
@@ -195,19 +211,16 @@ export default function HomePage() {
   const handleExportPdf = async () => {
     setActionError(null);
     const ok = await exportPdf();
-    if (ok) {
-      // Best-effort archive to Firestore on successful export
-      saveInvoiceToFirestore(invoice)
-        .then((saved) => {
-          setHistoryRecords((prev) => {
-            const rest = prev.filter((r) => r.invoice.id !== saved.invoice.id);
-            return [saved, ...rest];
-          });
-          void refreshCatalog(false);
-        })
-        .catch(() => {
-          // Do not block local PDF download if offline
-        });
+    if (!ok) return;
+
+    // Auto-save invoice and extract customer info into Firestore on PDF export/download
+    setIsSavingInvoice(true);
+    try {
+      await persistInvoiceAndCustomer(invoice);
+    } catch {
+      // Do not interrupt downloaded PDF if offline
+    } finally {
+      setIsSavingInvoice(false);
     }
   };
 
@@ -226,39 +239,12 @@ export default function HomePage() {
     setHistoryRecords((prev) => prev.filter((r) => r.invoice.id !== id));
   };
 
-  const handleSavePackage = async (pkg: {
-    id?: string;
-    name: string;
-    description: string;
-    unit: string;
-    unitPrice: number;
-  }) => {
-    await savePackageToFirestore(pkg);
-    await refreshCatalog(true);
-  };
-
-  const handleDeletePackage = async (id: string) => {
-    await deletePackageFromFirestore(id);
-    setSavedPackages((prev) => prev.filter((p) => p.id !== id));
-  };
-
-  const handleSaveCustomer = async (customer: {
-    id?: string;
-    name: string;
-    phone: string;
-    address: string;
-    email: string;
-  }) => {
-    await saveCustomerToFirestore(customer);
-    await refreshCatalog(true);
-  };
-
   const handleDeleteCustomer = async (id: string) => {
     await deleteCustomerFromFirestore(id);
     setSavedCustomers((prev) => prev.filter((c) => c.id !== id));
   };
 
-  const handleUseCustomerFromCatalog = (customer: SavedCustomer) => {
+  const handleUseCustomer = (customer: SavedCustomer) => {
     loadInvoice({
       ...invoice,
       customer: {
@@ -269,6 +255,22 @@ export default function HomePage() {
       },
     });
     setActiveTab('form');
+  };
+
+  const handleSavePackage = async (pkg: {
+    id?: string;
+    name: string;
+    description: string;
+    unit: string;
+    unitPrice: number;
+  }) => {
+    await savePackageToFirestore(pkg);
+    await refreshPackages(true);
+  };
+
+  const handleDeletePackage = async (id: string) => {
+    await deletePackageFromFirestore(id);
+    setSavedPackages((prev) => prev.filter((p) => p.id !== id));
   };
 
   const bannerMessage = exportError || actionError;
@@ -282,7 +284,7 @@ export default function HomePage() {
           setActionError(null);
           setActiveTab(tab);
           if (tab === 'history') void refreshHistory();
-          if (tab === 'catalog') void refreshCatalog(true);
+          if (tab === 'catalog') void refreshPackages(true);
         }}
         onRequestNewInvoice={() => setConfirmNewOpen(true)}
         onSaveInvoice={handleSaveInvoice}
@@ -349,26 +351,25 @@ export default function HomePage() {
         {activeTab === 'history' ? (
           <InvoiceHistory
             records={historyRecords}
+            customers={savedCustomers}
             isLoading={isLoadingHistory}
             error={historyError}
             onRefresh={() => void refreshHistory()}
             onOpenInvoice={handleOpenFromHistory}
             onDeleteInvoice={handleDeleteFromHistory}
+            onUseCustomer={handleUseCustomer}
+            onDeleteCustomer={handleDeleteCustomer}
           />
         ) : null}
 
         {activeTab === 'catalog' ? (
           <CatalogManager
-            customers={savedCustomers}
             packages={savedPackages}
             isLoading={isLoadingCatalog}
             error={catalogError}
-            onRefresh={() => void refreshCatalog(true)}
+            onRefresh={() => void refreshPackages(true)}
             onSavePackage={handleSavePackage}
             onDeletePackage={handleDeletePackage}
-            onSaveCustomer={handleSaveCustomer}
-            onDeleteCustomer={handleDeleteCustomer}
-            onUseCustomer={handleUseCustomerFromCatalog}
           />
         ) : null}
       </main>
